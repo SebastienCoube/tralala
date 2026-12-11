@@ -324,14 +324,20 @@ transpose_list <- function(l) {
 
 
 # emission and transition grad
+#' @export
 paramLLGrad <- function(emission_model, transition_model, data_seq,
                         emission_regression_coefficients, transition_parameters){
+  if(!is.function(emission_model$emission_log_likelihood_grad)){
+    emission_model$emission_log_likelihood_grad <-
+      getFiniteDiffGradEmissionLL(model$emission_model$emission_log_likelihood)
+  }
+
   n_time <- length(data_seq$emissions)
   # initializing log probabilities
   log_probs <- initializeLogprobs(transition_model,
                                   emission_regression_coefficients, transition_parameters)
   # finite diff constant
-  finite_diff_constant <- 1e-3
+  finite_diff_constant <- 1e-6
   # looping over observations by chronological order
   for(time_idx in seq(n_time)){
     # 1 Updating current knowledge using the current emission log likelihood #####
@@ -505,7 +511,8 @@ paramLLGrad <- function(emission_model, transition_model, data_seq,
   res$grad_transition <- mapply(
     function(x, y)(x-y)/(2*finite_diff_constant),
     log_probs$transition_f,
-    log_probs$transition_b
+    log_probs$transition_b,
+    SIMPLIFY = F
   )
   return(res)
 }

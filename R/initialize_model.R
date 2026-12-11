@@ -40,9 +40,9 @@ initializeStep3 = function(model){
   # processing some useful stuff
   model$transition_model = c(model$transition_model$dont_touch, model$transition_model$to_specify)
   model$transition_model$misc$outstates =
-    apply(model$transition_model$possible_transitions, 1, function(x)model$transition_model$latent_states[which(x)])
+    apply(model$transition_model$possible_transitions, 1, function(x)model$transition_model$latent_states[which(x)], simplify = F)
   model$transition_model$misc$outstates = mapply(
-    setdiff, model$transition_model$misc$outstates, model$transition_model$latent_states
+    setdiff, model$transition_model$misc$outstates, model$transition_model$latent_states, SIMPLIFY = F
   )
   model$transition_model$misc$number_outstates = sapply(model$transition_model$misc$outstates, length)
   model$transition_model$misc$is_state_absorbing = sapply(model$transition_model$misc$outstates, function(x)length(x)==0)
@@ -62,8 +62,8 @@ initializeStep3 = function(model){
   model$transition_model$misc$BTFdim <- sapply(model$transition_model$BTF_per_state, length)
   model$transition_model$misc$BTFstepsize <- lapply(model$transition_model$BTF_per_state, diff)
   model$transition_model$prior <- list()
-  model$transition_model$prior$transition_var <- 1
-  model$transition_model$prior$transition_correlation <- .9
+  model$transition_model$prior$transition_var <- 10
+  model$transition_model$prior$transition_correlation <- 0
   model$transition_model$prior$precisions <- mapply(
     btf_dim = model$transition_model$misc$BTFdim,
     rest_dim = model$transition_model$misc$number_outstates * model$transition_model$misc$number_active_explanatory_variables,
@@ -86,7 +86,7 @@ initializeStep3 = function(model){
   }
   model$transition_model$prior$gradient <- function(transition_parameters, precisions){
     mapply(function(x, p){
-      drop(-(p %*% as.vector(x)))}, transition_parameters, precisions)
+      drop(-(p %*% as.vector(x)))}, transition_parameters, precisions, SIMPLIFY = F)
   }
   emission_explanatory_variables = sapply(model$transition_model$explanatory_variable_names, function(X)FALSE)
   emission_explanatory_variables[1] = TRUE
@@ -205,10 +205,6 @@ initializeStep5 = function(model, n_tests = 5, seed = 1){
     gradient_check <- apply(gradient_check, 2, function(x)quantile(x, c(0, .025, .1, .5, .9, .975, 1)))
     gradient_check <- round(gradient_check, 3)
     print(gradient_check)
-  }
-  if(!is.function(model$emission_model$to_specify$emission_log_likelihood_grad_NOT_MANDATORY)){
-    model$emission_model$to_specify$emission_log_likelihood_grad_NOT_MANDATORY <-
-      emissionLogLikFiniteDiff
   }
   model$emission_model = c(
     emission_regression_coefficients_log_prior =

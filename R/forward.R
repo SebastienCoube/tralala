@@ -517,7 +517,7 @@ paramLLGrad <- function(emission_model, transition_model, data_seq,
   return(res)
 }
 
-
+#' @export
 paramLL <- function(emission_model, transition_model, data_seq,
                     emission_regression_coefficients, transition_parameters){
   res <- unlist(forwardCpp(emission_model, transition_model, data_seq,

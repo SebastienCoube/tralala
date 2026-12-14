@@ -2,6 +2,37 @@
 posteriorDensity <- function(par, model){
   # every (data subset, parameter set) pair
   params <- tralala::shapeParams(param_vec = par, model = model)
+  res <- sapply(seq(length(model$data_list)), function(data_list_idx){
+    # res <- future_lapply(args, function(i){
+    ## Log Likelihood
+    dens_eval <- tralala::paramLL(
+      data_seq = model$data_list[[data_list_idx]],
+      emission_regression_coefficients = params$emission_coeffs,
+      transition_parameters = params$transition_parameters,
+      emission_model = model$emission_model, transition_model = model$transition_model)
+    return(dens_eval)
+  })
+  res <- sum(res)
+  # Emission Prior
+  res <-
+    res +
+    model$emission_model$emission_regression_coefficients_log_prior(
+      emission_regression_coefficients = params$emission_coeffs)
+
+  # Normal transition prior
+  res <-
+    res +
+    model$transition_model$prior$evaluation(
+      transition_parameters = params$transition_parameters,
+      precisions = model$transition_model$prior$precisions
+    )
+  return(res)
+}
+
+#'@export
+posteriorDensityGrad <- function(par, model){
+  # every (data subset, parameter set) pair
+  params <- tralala::shapeParams(param_vec = par, model = model)
   res <- lapply(seq(length(model$data_list)), function(data_list_idx){
     # res <- future_lapply(args, function(i){
     ## Log Likelihood
@@ -18,31 +49,30 @@ posteriorDensity <- function(par, model){
   })
   res <- sum_lists(res)
   # Emission Prior
-  # res$base <-
-  #   res$base +
-  #   model$emission_model$emission_regression_coefficients_log_prior(
-  #     emission_regression_coefficients = params$emission_coeffs)
-
-  # res$grad_emission <- res$grad_emission +
-  #   finiteDiffGrad(
-  #     fun = model$emission_model$emission_regression_coefficients_log_prior,
-  #     theta = params$emission_coeffs)
+  res$base <-
+    res$base +
+    model$emission_model$emission_regression_coefficients_log_prior(
+      emission_regression_coefficients = params$emission_coeffs)
+  res$grad_emission <- res$grad_emission +
+    finiteDiffGrad(
+      fun = model$emission_model$emission_regression_coefficients_log_prior,
+      theta = params$emission_coeffs)
   # Normal transition prior
-  # res$base <-
-  #   res$base +
-  #   model$transition_model$prior$evaluation(
-  #     transition_parameters = params$transition_parameters,
-  #     precisions = model$transition_model$prior$precisions
-  #   )
-  # prior_grad_transition <-  model$transition_model$prior$gradient(
-  #   transition_parameters = params$transition_parameters,
-  #   precisions = model$transition_model$prior$precisions
-  # )
-  # for(i in seq(length(params$transition_parameters))){
-  #   res$grad_transition[[i]][] <-
-  #     res$grad_transition[[i]][] +
-  #     prior_grad_transition[[i]][]
-  # }
+   res$base <-
+     res$base +
+     model$transition_model$prior$evaluation(
+       transition_parameters = params$transition_parameters,
+       precisions = model$transition_model$prior$precisions
+     )
+   prior_grad_transition <-  model$transition_model$prior$gradient(
+     transition_parameters = params$transition_parameters,
+     precisions = model$transition_model$prior$precisions
+   )
+   for(i in seq(length(params$transition_parameters))){
+     res$grad_transition[[i]][] <-
+       res$grad_transition[[i]][] +
+       prior_grad_transition[[i]][]
+   }
   return(list("fn" = res$base, "gr" = flattenParams(res[c("grad_emission", "grad_transition")])))
 }
 
